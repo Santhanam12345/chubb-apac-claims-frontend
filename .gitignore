@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Angular build output
+dist/
+.angular/
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+
+# Logs
+*.log
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example

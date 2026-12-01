@@ -1,0 +1,100 @@
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">C</div><div><strong>CHUBB</strong><small>APAC CLAIMS</small></div></div>
+    <div class="nav-label">WORKSPACE</div>
+    <button class="nav-item" [class.active]="page==='overview'" (click)="navigate('overview')"><span>▦</span> Overview</button>
+    <button class="nav-item" [class.active]="page==='queue'" (click)="navigate('queue')"><span>☷</span> Claims work queue</button>
+    <div class="nav-label">CLAIM SERVICES</div>
+    <button class="nav-item" [class.active]="page==='submit'" (click)="navigate('submit')"><span>＋</span> Submit a claim</button>
+    <button class="nav-item" [class.active]="page==='track'" (click)="navigate('track')"><span>◎</span> Track a claim</button>
+    <div class="sidebar-bottom"><div class="help-icon">?</div><div><strong>Need assistance?</strong><small>Contact claims support</small></div></div>
+  </aside>
+
+  <main class="main-area">
+    <header class="topbar">
+      <div><div class="eyebrow">CHUBB APAC / CLAIMS MANAGEMENT</div><h1>{{ pageTitle }}</h1></div>
+      <div class="top-actions">
+        <select [(ngModel)]="role" aria-label="Select user role"><option>Manager</option><option>Claims Officer</option><option>Claimant</option></select>
+        <div class="avatar">{{ role === 'Claimant' ? 'CL' : role === 'Manager' ? 'MG' : 'CO' }}</div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="alert success-alert" *ngIf="notice">✓ {{ notice }}</div>
+      <div class="alert error-alert" *ngIf="error">! {{ error }}</div>
+
+      <ng-container *ngIf="page==='overview'">
+        <div class="welcome-row"><div><h2>Good day, {{ role }}</h2><p>Here is your claims operations snapshot.</p></div><button class="primary" (click)="navigate(role==='Claimant'?'submit':'queue')">{{ role==='Claimant'?'＋ Submit a claim':'View work queue' }}</button></div>
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-label">TOTAL CLAIMS</div><div class="stat-value">{{ dashboard?.totalClaims ?? claims.length }}</div><div class="stat-foot">Across APAC markets</div></div>
+          <div class="stat-card"><div class="stat-label">OPEN CLAIMS</div><div class="stat-value">{{ dashboard?.openClaims ?? '—' }}</div><div class="stat-foot"><span class="dot amber"></span> Requiring action</div></div>
+          <div class="stat-card"><div class="stat-label">APPROVED / SETTLED</div><div class="stat-value">{{ dashboard?.approvedClaims ?? '—' }}</div><div class="stat-foot"><span class="dot green"></span> Positive decisions</div></div>
+          <div class="stat-card"><div class="stat-label">REJECTED</div><div class="stat-value">{{ dashboard?.rejectedClaims ?? '—' }}</div><div class="stat-foot">Decision completed</div></div>
+        </div>
+        <div class="section-grid">
+          <section class="panel wide-panel">
+            <div class="panel-heading"><div><h3>Recent claims</h3><p>Latest claims submitted across your markets</p></div><button class="text-button" (click)="navigate('queue')">View all →</button></div>
+            <div class="table-wrap"><table><thead><tr><th>CLAIM NUMBER</th><th>TYPE</th><th>MARKET</th><th>EST. LOSS</th><th>STATUS</th><th></th></tr></thead>
+              <tbody><tr *ngFor="let c of claims.slice(0,5)"><td class="claim-number">{{c.claimNumber}}</td><td>{{c.claimType}}</td><td>{{c.market}}</td><td>{{money(c.estimatedLoss,c.currency)}}</td><td><span class="status" [ngClass]="statusClass(c.status)">{{c.status.replace('_',' ')}}</span></td><td><button class="row-link" (click)="openClaim(c)">Open</button></td></tr>
+              <tr *ngIf="claims.length===0"><td colspan="6" class="empty">No claims loaded yet. Start the backend and refresh.</td></tr></tbody></table></div>
+          </section>
+          <section class="panel market-panel"><div class="panel-heading"><div><h3>Market distribution</h3><p>Claims by market</p></div></div>
+            <div class="market-row" *ngFor="let item of (dashboard?.claimsByMarket | keyvalue)"><span class="market-code">{{item.key}}</span><div class="bar-track"><div class="bar-fill" [style.width.%]="claims.length ? (item.value / claims.length * 100) : 0"></div></div><strong>{{item.value}}</strong></div>
+            <div class="muted-note" *ngIf="!dashboard?.claimsByMarket">Dashboard data will appear when the API is available.</div>
+          </section>
+        </div>
+        <div class="note-strip"><span>i</span><div><strong>Liability reporting note</strong><p>Exposure is shown as an indicative demo total. In production, amounts must be grouped by currency or converted using an approved FX rate and valuation timestamp.</p></div></div>
+      </ng-container>
+
+      <ng-container *ngIf="page==='queue'">
+        <div class="welcome-row"><div><h2>Claims work queue</h2><p>Review, assign and progress incoming claims.</p></div><button class="primary" (click)="refresh()">↻ Refresh</button></div>
+        <section class="panel"><div class="toolbar"><input [(ngModel)]="search" placeholder="Search claim number, market, type or status"><span class="muted-note">{{filteredClaims.length}} claims</span></div>
+          <div class="table-wrap"><table><thead><tr><th>CLAIM NUMBER</th><th>CLAIMANT</th><th>TYPE</th><th>MARKET</th><th>EST. LOSS</th><th>STATUS</th><th>OFFICER</th><th></th></tr></thead>
+            <tbody><tr *ngFor="let c of filteredClaims"><td class="claim-number">{{c.claimNumber}}</td><td>#{{c.claimantId}}</td><td>{{c.claimType}}</td><td>{{c.market}}</td><td>{{money(c.estimatedLoss,c.currency)}}</td><td><span class="status" [ngClass]="statusClass(c.status)">{{c.status.replace('_',' ')}}</span></td><td>{{c.assignedOfficerId || 'Unassigned'}}</td><td><button class="row-link" (click)="openClaim(c)">Review →</button></td></tr>
+            <tr *ngIf="filteredClaims.length===0"><td colspan="8" class="empty">No matching claims found.</td></tr></tbody></table></div>
+        </section>
+      </ng-container>
+
+      <ng-container *ngIf="page==='submit'">
+        <div class="welcome-row"><div><h2>Report an incident</h2><p>Provide the details below to register your claim.</p></div></div>
+        <section class="panel form-panel"><div class="form-section-title">Incident information</div>
+          <div class="form-grid">
+            <label>Claimant ID<input type="number" [(ngModel)]="form.claimantId"></label>
+            <label>Claim type<select [(ngModel)]="form.claimType"><option value="MOTOR">Motor</option><option value="PROPERTY">Property</option></select></label>
+            <label>Market<select [(ngModel)]="form.market"><option>MY</option><option>SG</option><option>HK</option><option>ID</option><option>TH</option><option>PH</option></select></label>
+            <label>Currency<select [(ngModel)]="form.currency"><option>MYR</option><option>SGD</option><option>HKD</option><option>IDR</option><option>THB</option><option>PHP</option></select></label>
+            <label>Incident date<input type="date" [(ngModel)]="form.incidentDate"></label>
+            <label>Estimated loss<input type="number" min="0" [(ngModel)]="form.estimatedLoss"></label>
+            <label class="full">Describe what happened<textarea rows="5" [(ngModel)]="form.description" placeholder="Include the incident location, circumstances and any relevant details..."></textarea></label>
+          </div>
+          <div class="form-footer"><span class="muted-note">Fields marked as required must be completed.</span><button class="primary" [disabled]="busy || !form.description || form.estimatedLoss<0" (click)="submitClaim()">{{busy?'Submitting...':'Submit claim →'}}</button></div>
+        </section>
+      </ng-container>
+
+      <ng-container *ngIf="page==='track'">
+        <div class="welcome-row"><div><h2>Track your claim</h2><p>Enter your claim reference to view the latest progress.</p></div></div>
+        <section class="panel track-search"><label>Claim reference</label><div class="search-line"><input [(ngModel)]="trackNumber" placeholder="e.g. CH-AB12CD34"><button class="primary" (click)="trackClaim()">Track claim</button></div></section>
+        <section class="panel" *ngIf="trackedClaim"><div class="panel-heading"><div><h3>{{trackedClaim.claimNumber}}</h3><p>{{trackedClaim.claimType}} claim · {{trackedClaim.market}} · Submitted {{trackedClaim.createdAt | date:'dd MMM yyyy'}}</p></div><span class="status" [ngClass]="statusClass(trackedClaim.status)">{{trackedClaim.status.replace('_',' ')}}</span></div>
+          <div class="timeline"><div class="timeline-step done"><span>✓</span><div><strong>Claim submitted</strong><small>Your incident has been registered.</small></div></div>
+          <div class="timeline-step" [class.done]="['ASSIGNED','UNDER_REVIEW','MORE_INFO_REQUIRED','APPROVED','REJECTED','SETTLED'].includes(trackedClaim.status)"><span>2</span><div><strong>Review and assessment</strong><small>Your claim is being reviewed by our team.</small></div></div>
+          <div class="timeline-step" [class.done]="['APPROVED','REJECTED','SETTLED'].includes(trackedClaim.status)"><span>3</span><div><strong>Decision</strong><small>{{trackedClaim.decisionReason || 'A decision will appear here when available.'}}</small></div></div></div>
+          <div *ngIf="trackedClaim.status==='MORE_INFO_REQUIRED'" class="additional-info"><h3>Additional information requested</h3><textarea rows="3" [(ngModel)]="additionalInfo" placeholder="Enter the requested information..."></textarea><button class="primary" (click)="provideInfo()">Send information</button></div>
+        </section>
+      </ng-container>
+
+      <ng-container *ngIf="page==='assessment' && selected">
+        <button class="back-link" (click)="navigate('queue')">← Back to work queue</button>
+        <div class="welcome-row"><div><h2>{{selected.claimNumber}}</h2><p>{{selected.claimType}} claim · Market {{selected.market}} · Claimant #{{selected.claimantId}}</p></div><span class="status" [ngClass]="statusClass(selected.status)">{{selected.status.replace('_',' ')}}</span></div>
+        <div class="section-grid assessment-grid"><section class="panel"><h3>Incident details</h3><div class="detail-row"><span>Incident date</span><strong>{{selected.incidentDate | date:'dd MMM yyyy'}}</strong></div><div class="detail-row"><span>Estimated loss</span><strong>{{money(selected.estimatedLoss,selected.currency)}}</strong></div><div class="detail-row"><span>Assigned officer</span><strong>{{selected.assignedOfficerId || 'Unassigned'}}</strong></div><div class="detail-row"><span>Market</span><strong>{{selected.market}}</strong></div><div class="description-box">{{selected.description}}</div></section>
+          <section class="panel"><h3>Assessment actions</h3><label>Officer ID<input type="number" [(ngModel)]="officerId"></label><div class="action-buttons"><button class="secondary" *ngIf="selected.status==='SUBMITTED'" (click)="assignSelected()">Assign to me</button><button class="secondary" *ngIf="selected.status==='ASSIGNED'" (click)="startReview()">Start review</button></div>
+            <label>Assessment reason / comments<textarea rows="3" [(ngModel)]="assessmentReason" placeholder="Enter assessment notes or decision rationale..."></textarea></label>
+            <label *ngIf="selected.status==='UNDER_REVIEW'">Approved amount<input type="number" [(ngModel)]="approvedAmount"></label>
+            <div class="action-buttons" *ngIf="selected.status==='UNDER_REVIEW'"><button class="secondary" (click)="requestInfo()" [disabled]="!assessmentReason">Request information</button><button class="primary" (click)="approve()" [disabled]="!assessmentReason">Approve</button><button class="danger-button" (click)="reject()" [disabled]="!assessmentReason">Reject</button></div>
+            <button class="primary" *ngIf="selected.status==='APPROVED'" (click)="settle()">Mark as settled</button>
+            <p class="muted-note">Actions are validated by the backend workflow. Invalid transitions return an API error.</p>
+          </section></div>
+      </ng-container>
+    </div>
+    <footer>© Chubb APAC Claims Platform · Assessment prototype</footer>
+  </main>
+</div>
